@@ -2,12 +2,26 @@
 
 Record a terminal session and turn it into a GIF. Works on Windows, macOS and Linux.
 
-> **Status:** early development. The commands exist but don't do anything yet.
+> **Status:** early development. `dvr rec` works on Linux, macOS and WSL. Windows recording and `dvr render` are not built yet.
 
 ```
 dvr rec demo.cast              # record a shell session (asciicast v2)
 dvr render demo.cast demo.gif  # render the recording to a GIF
 ```
+
+## Recording
+
+`dvr rec demo.cast` starts your shell (`$SHELL`) in a new terminal and records everything it prints. Exit the shell (`exit` or Ctrl-D) to stop. The result is an [asciicast v2](https://docs.asciinema.org/manual/asciicast/v2/) file, so asciinema's player can replay it too.
+
+| Flag | Meaning |
+|---|---|
+| `-command "make test"` | record one command instead of an interactive shell |
+| `-title "Demo"` | title stored in the recording |
+| `-countdown 3` | count down before recording starts |
+| `-clear` | clear the screen before recording starts |
+| `-force` | overwrite the output file if it exists |
+
+Window resizes are recorded. Inside the recording, `DVR_RECORDING=1` is set, so your prompt can tell it is being recorded.
 
 ## Build from source
 
