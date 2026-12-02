@@ -1,0 +1,7 @@
+# Build output
+/dvr
+*.exe
+/dist/
+
+# Claude Code worktrees
+/.claude/worktrees/
