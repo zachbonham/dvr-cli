@@ -23,7 +23,7 @@ The shell is `$SHELL` on Linux and macOS. On Windows it is the first one found o
 | `-clear` | clear the screen before recording starts |
 | `-force` | overwrite the output file if it exists |
 
-Window resizes are recorded. Inside the recording, `DVR_RECORDING=1` is set, so your prompt can tell it is being recorded.
+Window resizes are recorded. Inside the recording, `DVR_RECORDING=1` is set, so your prompt can tell it is being recorded. For the same reason, `dvr rec` refuses to start inside a recording: type `exit` to finish the one you're in.
 
 ## Build from source
 
