@@ -17,6 +17,17 @@ import (
 // clearScreen moves the cursor home and clears the screen.
 const clearScreen = "\x1b[H\x1b[2J"
 
+// recordingVar is set to 1 inside a recording.
+const recordingVar = "DVR_RECORDING"
+
+// errNested is returned when dvr rec runs inside a recording. Nesting is
+// almost always a mistake: the recorded shell looks just like a normal
+// one, so it is easy to forget it is running. Worse, rec -force onto the
+// same file truncates it under the outer recorder, which keeps writing at
+// its old offset and leaves a run of zero bytes at the start.
+var errNested = errors.New("already inside a dvr recording; type exit to finish it " +
+	"(to record inside a recording anyway, clear " + recordingVar + " first)")
+
 func setupRec(set *flag.FlagSet) runFunc {
 	command := set.String("command", "", "run `cmd` with your shell instead of an interactive shell")
 	title := set.String("title", "", "title stored in the recording")
@@ -25,6 +36,9 @@ func setupRec(set *flag.FlagSet) runFunc {
 	force := set.Bool("force", false, "overwrite the output file if it exists")
 
 	return func(s Streams, args []string) error {
+		if os.Getenv(recordingVar) != "" {
+			return errNested
+		}
 		if *countdown < 0 {
 			return fmt.Errorf("-countdown must not be negative")
 		}
@@ -74,7 +88,7 @@ func setupRec(set *flag.FlagSet) runFunc {
 
 		opts := rec.Options{
 			Command: argv,
-			Env:     []string{"DVR_RECORDING=1"},
+			Env:     []string{recordingVar + "=1"},
 			Size:    size,
 			Stdin:   s.Stdin,
 			Stdout:  s.Stdout,

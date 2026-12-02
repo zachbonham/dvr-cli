@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 )
 
 func TestRecCommand(t *testing.T) {
+	notRecording(t)
 	path := filepath.Join(t.TempDir(), "demo.cast")
 	code, stdout, stderr := run([]string{"rec", "-title", "Demo", "-clear", "-command", "echo 'hi from dvr'", path}, "")
 	if code != ExitOK {
@@ -50,6 +52,7 @@ func TestRecCommand(t *testing.T) {
 }
 
 func TestRecRefusesToOverwrite(t *testing.T) {
+	notRecording(t)
 	path := filepath.Join(t.TempDir(), "demo.cast")
 	os.WriteFile(path, []byte("keep me"), 0o644)
 
@@ -68,6 +71,7 @@ func TestRecRefusesToOverwrite(t *testing.T) {
 }
 
 func TestRecRejectsNegativeCountdown(t *testing.T) {
+	notRecording(t)
 	path := filepath.Join(t.TempDir(), "demo.cast")
 	code, _, stderr := run([]string{"rec", "-countdown", "-1", path}, "")
 	if code != ExitError || !strings.Contains(stderr, "must not be negative") {
@@ -75,5 +79,42 @@ func TestRecRejectsNegativeCountdown(t *testing.T) {
 	}
 	if _, err := os.Stat(path); err == nil {
 		t.Error("output file should not be created")
+	}
+}
+
+// notRecording clears DVR_RECORDING, so these tests also pass when run
+// from inside a dvr recording.
+func notRecording(t *testing.T) {
+	t.Helper()
+	t.Setenv(recordingVar, "")
+}
+
+func TestRecRefusesToNest(t *testing.T) {
+	t.Setenv(recordingVar, "1")
+	path := filepath.Join(t.TempDir(), "demo.cast")
+	os.WriteFile(path, []byte("outer recording"), 0o644)
+
+	code, _, stderr := run([]string{"rec", "-force", "-command", "echo nested", path}, "")
+	if code != ExitError || !strings.Contains(stderr, "already inside a dvr recording") {
+		t.Errorf("code = %d, stderr = %q; want a nested-recording error", code, stderr)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "outer recording" {
+		t.Errorf("file was changed to %q; it must not be touched", b)
+	}
+}
+
+func TestRecSetsRecordingVar(t *testing.T) {
+	notRecording(t)
+	path := filepath.Join(t.TempDir(), "demo.cast")
+	cmd := "echo $" + recordingVar // sh
+	if runtime.GOOS == "windows" {
+		cmd = "echo $env:" + recordingVar // PowerShell
+	}
+	code, stdout, stderr := run([]string{"rec", "-command", cmd, path}, "")
+	if code != ExitOK {
+		t.Fatalf("exit code = %d, stderr: %s", code, stderr)
+	}
+	if !strings.Contains(stdout, "1\r\n") {
+		t.Errorf("stdout = %q, want the recorded shell to print %s=1", stdout, recordingVar)
 	}
 }
