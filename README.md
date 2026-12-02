@@ -22,6 +22,16 @@ The shell is `$SHELL` on Linux and macOS. On Windows it is the first one found o
 | `-countdown 3` | count down before recording starts |
 | `-clear` | clear the screen before recording starts |
 | `-force` | overwrite the output file if it exists |
+| `-no-theme` | don't ask the terminal for its colors |
+
+### Colors
+
+When recording starts, `dvr` asks your terminal for its colors (foreground, background and the 16 ANSI colors) and stores them in the recording, so the GIF looks like your terminal. The "Recording to…" line says what it got:
+
+- **with your terminal's colors**: the terminal reported every color.
+- **with some of your terminal's colors**: the missing ones come from the default theme. If only the palette came back, ANSI white and black stand in for the foreground and background.
+- **with your console's colors** (Windows only): the console layer in between didn't pass the color replies through, so `dvr` read the console's color table instead. Under Windows Terminal this may be the console's default scheme rather than yours.
+- **the default theme will be used**: nothing came back. The default theme is Windows Terminal's Campbell.
 
 Window resizes are recorded. Inside the recording, `DVR_RECORDING=1` is set, so your prompt can tell it is being recorded. For the same reason, `dvr rec` refuses to start inside a recording: type `exit` to finish the one you're in.
 

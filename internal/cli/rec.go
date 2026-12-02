@@ -12,6 +12,7 @@ import (
 
 	"github.com/zachbonham/dvr-cli/internal/cast"
 	"github.com/zachbonham/dvr-cli/internal/rec"
+	"github.com/zachbonham/dvr-cli/internal/theme"
 )
 
 // clearScreen moves the cursor home and clears the screen.
@@ -34,6 +35,7 @@ func setupRec(set *flag.FlagSet) runFunc {
 	countdown := set.Int("countdown", 0, "count down `seconds` before recording starts")
 	clear := set.Bool("clear", false, "clear the screen before recording starts")
 	force := set.Bool("force", false, "overwrite the output file if it exists")
+	noTheme := set.Bool("no-theme", false, "don't ask the terminal for its colors; render with the default theme")
 
 	return func(s Streams, args []string) error {
 		if os.Getenv(recordingVar) != "" {
@@ -81,7 +83,6 @@ func setupRec(set *flag.FlagSet) runFunc {
 		if *clear {
 			fmt.Fprint(s.Stdout, clearScreen)
 		}
-		fmt.Fprintf(s.Stderr, "Recording to %s. Exit the shell to stop.\r\n", path)
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -90,7 +91,6 @@ func setupRec(set *flag.FlagSet) runFunc {
 			Command: argv,
 			Env:     []string{recordingVar + "=1"},
 			Size:    size,
-			Stdin:   s.Stdin,
 			Stdout:  s.Stdout,
 			Header: cast.Header{
 				Timestamp: time.Now().Unix(),
@@ -106,6 +106,22 @@ func setupRec(set *flag.FlagSet) runFunc {
 		if err != nil {
 			return fmt.Errorf("raw mode: %w", err)
 		}
+
+		// Raw mode first, so the terminal's replies are neither echoed nor
+		// held back until Enter.
+		var colors string
+		if s.Stdin != nil {
+			in := rec.NewInput(s.Stdin)
+			opts.Stdin = in
+			if isTerm && rec.IsTerminal(stdin) && !*noTheme {
+				res, rest, _ := theme.Query(s.Stdout, in.ReadBefore, theme.Timeout)
+				in.Unread(rest)
+				console, hasConsole := theme.Console(stdout)
+				opts.Header.Theme, colors = themeHeader(res, console, hasConsole)
+			}
+		}
+		fmt.Fprintf(s.Stderr, "Recording to %s%s. Exit the shell to stop.\r\n", path, colors)
+
 		err = rec.Record(ctx, f, opts)
 		restore()
 		if err != nil {
@@ -116,6 +132,25 @@ func setupRec(set *flag.FlagSet) runFunc {
 		}
 		fmt.Fprintf(s.Stderr, "Saved %s\n", path)
 		return nil
+	}
+}
+
+// themeHeader picks the recording's theme and a note for the "Recording
+// to" message. The terminal's reply to the color queries comes first, with
+// the default theme for any color it did not report. If it reported none,
+// the Windows console's color table is used (hasConsole is false
+// elsewhere). Failing both, the header has no theme and the renderer uses
+// the default.
+func themeHeader(res theme.Result, console theme.Theme, hasConsole bool) (*cast.Theme, string) {
+	switch {
+	case res.Complete():
+		return res.Theme.Cast(), " with your terminal's colors"
+	case res.Reported():
+		return res.Theme.Cast(), " with some of your terminal's colors"
+	case hasConsole:
+		return console.Cast(), " with your console's colors"
+	default:
+		return nil, " (your terminal didn't report its colors, so the default theme will be used)"
 	}
 }
 
