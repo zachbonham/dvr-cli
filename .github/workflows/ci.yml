@@ -35,3 +35,12 @@ jobs:
 
       - name: Test
         run: go test -race ./...
+
+      # An end-to-end recording with the real binary: a PTY on Linux and
+      # macOS, a ConPTY with PowerShell on Windows.
+      - name: Record a session
+        shell: bash
+        run: |
+          go run ./cmd/dvr rec -title CI -command "echo recorded-in-ci" ci.cast < /dev/null
+          cat ci.cast
+          grep -q recorded-in-ci ci.cast

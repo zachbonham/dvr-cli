@@ -2,7 +2,7 @@
 
 Record a terminal session and turn it into a GIF. Works on Windows, macOS and Linux.
 
-> **Status:** early development. `dvr rec` works on Linux, macOS and WSL. Windows recording and `dvr render` are not built yet.
+> **Status:** early development. `dvr rec` works on Linux, macOS, WSL and Windows. `dvr render` is not built yet.
 
 ```
 dvr rec demo.cast              # record a shell session (asciicast v2)
@@ -11,7 +11,9 @@ dvr render demo.cast demo.gif  # render the recording to a GIF
 
 ## Recording
 
-`dvr rec demo.cast` starts your shell (`$SHELL`) in a new terminal and records everything it prints. Exit the shell (`exit` or Ctrl-D) to stop. The result is an [asciicast v2](https://docs.asciinema.org/manual/asciicast/v2/) file, so asciinema's player can replay it too.
+`dvr rec demo.cast` starts your shell in a new terminal and records everything it prints. Exit the shell (`exit`, or Ctrl-D on Linux and macOS) to stop.
+
+The shell is `$SHELL` on Linux and macOS. On Windows it is the first one found of PowerShell 7 (`pwsh`), Windows PowerShell and `cmd.exe`, running in a ConPTY. The result is an [asciicast v2](https://docs.asciinema.org/manual/asciicast/v2/) file, so asciinema's player can replay it too.
 
 | Flag | Meaning |
 |---|---|

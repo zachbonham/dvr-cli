@@ -8,15 +8,11 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"runtime"
 	"time"
 
 	"github.com/zachbonham/dvr-cli/internal/cast"
 	"github.com/zachbonham/dvr-cli/internal/rec"
 )
-
-// errWindows is returned on Windows until the ConPTY recorder (M2) lands.
-var errWindows = errors.New("recording on Windows is not supported yet; use WSL for now")
 
 // clearScreen moves the cursor home and clears the screen.
 const clearScreen = "\x1b[H\x1b[2J"
@@ -29,9 +25,6 @@ func setupRec(set *flag.FlagSet) runFunc {
 	force := set.Bool("force", false, "overwrite the output file if it exists")
 
 	return func(s Streams, args []string) error {
-		if runtime.GOOS == "windows" {
-			return errWindows
-		}
 		if *countdown < 0 {
 			return fmt.Errorf("-countdown must not be negative")
 		}
@@ -62,6 +55,12 @@ func setupRec(set *flag.FlagSet) runFunc {
 			size = rec.DefaultSize
 		}
 
+		restoreOut, err := rec.EnableVTOutput(stdout)
+		if err != nil {
+			return fmt.Errorf("console mode: %w", err)
+		}
+		defer restoreOut()
+
 		if *countdown > 0 {
 			countDown(s.Stdout, *countdown)
 		}
@@ -82,7 +81,7 @@ func setupRec(set *flag.FlagSet) runFunc {
 			Header: cast.Header{
 				Timestamp: time.Now().Unix(),
 				Title:     *title,
-				Env:       recordedEnv(),
+				Env:       recordedEnv(argv[0]),
 			},
 		}
 		if isTerm {
@@ -115,14 +114,14 @@ func countDown(w io.Writer, seconds int) {
 	fmt.Fprint(w, "\r\x1b[K")
 }
 
-// recordedEnv is the part of the environment saved in the header, the same
-// variables asciinema records.
-func recordedEnv() map[string]string {
-	env := map[string]string{}
-	for _, k := range []string{"SHELL", "TERM"} {
-		if v := os.Getenv(k); v != "" {
-			env[k] = v
-		}
+// recordedEnv is the environment saved in the header: the same SHELL and
+// TERM that asciinema records. SHELL is the shell actually recorded, since
+// on Windows the variable is usually unset or names a different shell
+// (Git Bash sets it, but dvr records PowerShell).
+func recordedEnv(shell string) map[string]string {
+	env := map[string]string{"SHELL": shell}
+	if v := os.Getenv("TERM"); v != "" {
+		env["TERM"] = v
 	}
 	return env
 }

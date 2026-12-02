@@ -19,8 +19,10 @@ func TerminalSize(f *os.File) (Size, bool) {
 }
 
 // MakeRaw puts the terminal f is connected to into raw mode, so every key
-// press goes straight to the recorded program. It returns a function that
-// restores the previous mode. If f is not a terminal it does nothing.
+// press goes straight to the recorded program. On Windows this also turns
+// on VT input, so keys such as arrows arrive as escape sequences. It
+// returns a function that restores the previous mode. If f is nil or not a
+// terminal it does nothing.
 func MakeRaw(f *os.File) (restore func(), err error) {
 	if f == nil || !term.IsTerminal(int(f.Fd())) {
 		return func() {}, nil
@@ -30,4 +32,12 @@ func MakeRaw(f *os.File) (restore func(), err error) {
 		return nil, err
 	}
 	return func() { term.Restore(int(f.Fd()), state) }, nil
+}
+
+// EnableVTOutput makes the terminal f is connected to draw escape sequences
+// instead of printing them. Only the classic Windows console needs this;
+// elsewhere it does nothing. It returns a function that restores the
+// previous mode.
+func EnableVTOutput(f *os.File) (restore func(), err error) {
+	return enableVTOutput(f)
 }
