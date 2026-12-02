@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -47,15 +46,5 @@ func TestRun(t *testing.T) {
 				t.Errorf("stderr = %q, want it to contain %q", stderr, tt.wantStderr)
 			}
 		})
-	}
-}
-
-func TestRecOnWindows(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("Windows only")
-	}
-	code, _, stderr := run([]string{"rec", t.TempDir() + `\x.cast`}, "")
-	if code != ExitError || !strings.Contains(stderr, "not supported yet") {
-		t.Errorf("code = %d, stderr = %q; want a not-supported error", code, stderr)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"sync/atomic"
 	"time"
 
 	"github.com/charmbracelet/x/xpty"
@@ -23,10 +24,15 @@ type Size struct {
 // DefaultSize is used when the real terminal size is unknown.
 var DefaultSize = Size{Cols: 80, Rows: 24}
 
-// drainTimeout is how long Record waits for the last output after the
-// program exits. A background job that still holds the terminal open would
-// otherwise keep the recording going forever.
-const drainTimeout = 500 * time.Millisecond
+// After the program exits, Record keeps reading until the terminal reports
+// that it is closed. On Unix that happens at once unless a background job
+// still holds the terminal open; a ConPTY on Windows never reports it until
+// it is closed. So Record also stops once output has been quiet for
+// drainQuiet, and in any case after drainTimeout.
+const (
+	drainQuiet   = 200 * time.Millisecond
+	drainTimeout = 2 * time.Second
+)
 
 // Options configure a recording.
 type Options struct {
@@ -83,8 +89,9 @@ func Record(ctx context.Context, out io.Writer, opts Options) error {
 	start := time.Now()
 	since := func() time.Duration { return time.Since(start) }
 
+	var lastOutput atomic.Int64 // nanoseconds since start
 	readDone := make(chan error, 1)
-	go func() { readDone <- copyOutput(p, opts.Stdout, w, since) }()
+	go func() { readDone <- copyOutput(p, opts.Stdout, w, since, &lastOutput) }()
 
 	if opts.Stdin != nil {
 		// This goroutine can stay blocked reading stdin after the program
@@ -118,13 +125,7 @@ func Record(ctx context.Context, out io.Writer, opts Options) error {
 
 	waitErr := xpty.WaitProcess(ctx, cmd)
 
-	var readErr error
-	select {
-	case readErr = <-readDone:
-	case <-time.After(drainTimeout):
-		p.Close()
-		readErr = <-readDone
-	}
+	readErr := drain(readDone, since, &lastOutput, p.Close)
 	stopResize()
 
 	if err := w.Close(); err != nil {
@@ -140,14 +141,38 @@ func Record(ctx context.Context, out io.Writer, opts Options) error {
 	return nil
 }
 
+// drain waits for the output copier to finish after the program exited.
+// If output goes quiet or the timeout passes first, it closes the terminal
+// so the copier's read fails and it returns.
+func drain(readDone <-chan error, since func() time.Duration, lastOutput *atomic.Int64, closePty func() error) error {
+	exited := since()
+	tick := time.NewTicker(drainQuiet / 4)
+	defer tick.Stop()
+	for {
+		select {
+		case err := <-readDone:
+			return err
+		case <-tick.C:
+			now := since()
+			quiet := now - max(exited, time.Duration(lastOutput.Load()))
+			if quiet >= drainQuiet || now-exited >= drainTimeout {
+				closePty()
+				return <-readDone
+			}
+		}
+	}
+}
+
 // copyOutput copies the program's output to stdout and the recording
-// until the terminal closes.
-func copyOutput(p io.Reader, stdout io.Writer, w *cast.Writer, since func() time.Duration) error {
+// until the terminal closes. It stores the time of the latest output in
+// lastOutput.
+func copyOutput(p io.Reader, stdout io.Writer, w *cast.Writer, since func() time.Duration, lastOutput *atomic.Int64) error {
 	buf := make([]byte, 32*1024)
 	for {
 		n, err := p.Read(buf)
 		if n > 0 {
 			t := since()
+			lastOutput.Store(int64(t))
 			if stdout != nil {
 				stdout.Write(buf[:n])
 			}

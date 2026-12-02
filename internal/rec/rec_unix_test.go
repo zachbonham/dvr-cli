@@ -3,42 +3,12 @@
 package rec
 
 import (
-	"bytes"
-	"context"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/zachbonham/dvr-cli/internal/cast"
 )
-
-// record runs opts and decodes the result.
-func record(t *testing.T, opts Options) (cast.Header, []cast.Event, string) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-
-	var out, live bytes.Buffer
-	opts.Stdout = &live
-	if err := Record(ctx, &out, opts); err != nil {
-		t.Fatalf("Record: %v", err)
-	}
-	h, events, err := cast.Decode(&out)
-	if err != nil {
-		t.Fatalf("Decode: %v\n%s", err, out.String())
-	}
-
-	var all strings.Builder
-	for _, e := range events {
-		if e.Code == cast.Output {
-			all.WriteString(e.Data)
-		}
-	}
-	if all.String() != live.String() {
-		t.Errorf("recorded output differs from live output:\nrecorded %q\nlive     %q", all.String(), live.String())
-	}
-	return h, events, all.String()
-}
 
 func TestRecordCommand(t *testing.T) {
 	h, events, output := record(t, Options{
@@ -126,13 +96,5 @@ func TestRecordBackgroundJobDoesNotHang(t *testing.T) {
 	})
 	if d := time.Since(start); d > 5*time.Second {
 		t.Errorf("Record took %v, want it to stop shortly after the shell exits", d)
-	}
-}
-
-func TestRecordMissingProgram(t *testing.T) {
-	var out bytes.Buffer
-	err := Record(context.Background(), &out, Options{Command: []string{"/no/such/program"}})
-	if err == nil {
-		t.Fatal("Record succeeded, want error")
 	}
 }

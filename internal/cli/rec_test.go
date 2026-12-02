@@ -1,5 +1,3 @@
-//go:build unix
-
 package cli
 
 import (
@@ -13,7 +11,7 @@ import (
 
 func TestRecCommand(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "demo.cast")
-	code, stdout, stderr := run([]string{"rec", "-title", "Demo", "-clear", "-command", "echo hi from dvr", path}, "")
+	code, stdout, stderr := run([]string{"rec", "-title", "Demo", "-clear", "-command", "echo 'hi from dvr'", path}, "")
 	if code != ExitOK {
 		t.Fatalf("exit code = %d, stderr: %s", code, stderr)
 	}
@@ -55,7 +53,7 @@ func TestRecRefusesToOverwrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "demo.cast")
 	os.WriteFile(path, []byte("keep me"), 0o644)
 
-	code, _, stderr := run([]string{"rec", "-command", "true", path}, "")
+	code, _, stderr := run([]string{"rec", "-command", "echo ok", path}, "")
 	if code != ExitError || !strings.Contains(stderr, "use -force") {
 		t.Errorf("code = %d, stderr = %q; want an already-exists error", code, stderr)
 	}
@@ -63,7 +61,7 @@ func TestRecRefusesToOverwrite(t *testing.T) {
 		t.Errorf("file was changed to %q", b)
 	}
 
-	code, _, stderr = run([]string{"rec", "-force", "-command", "true", path}, "")
+	code, _, stderr = run([]string{"rec", "-force", "-command", "echo ok", path}, "")
 	if code != ExitOK {
 		t.Errorf("with -force: code = %d, stderr = %q", code, stderr)
 	}
