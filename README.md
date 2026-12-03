@@ -2,7 +2,7 @@
 
 Record a terminal session and turn it into a GIF. Works on Windows, macOS and Linux.
 
-> **Status:** early development. `dvr rec` works on Linux, macOS, WSL and Windows. `dvr render` is not built yet.
+> **Status:** early development. `dvr rec` works on Linux, macOS, WSL and Windows. `dvr render` draws the frames as PNG images (`-png DIR`); writing the GIF comes next.
 
 ```
 dvr rec demo.cast              # record a shell session (asciicast v2)
@@ -35,6 +35,19 @@ When recording starts, `dvr` asks your terminal for its colors (foreground, back
 
 Window resizes are recorded. Inside the recording, `DVR_RECORDING=1` is set, so your prompt can tell it is being recorded. For the same reason, `dvr rec` refuses to start inside a recording: type `exit` to finish the one you're in.
 
+## Rendering
+
+`dvr render demo.cast demo.gif` replays the recording through a built-in terminal emulator and draws each change to the screen. The emulator handles what shells and full-screen programs use: cursor movement, erasing, scrolling regions, 16, 256 and 24-bit colors, bold, italic, underline, strikethrough, the alternate screen, and wide characters. Box drawing, block elements and Powerline arrows are drawn as shapes, so they join up whatever the font.
+
+| Flag | Meaning |
+|---|---|
+| `-font file.ttf` | draw text with this TrueType or OpenType font. Bold and italic are synthesized from it. Characters it lacks come from Go Mono |
+| `-font-size 14` | font size in pixels |
+| `-scale 2` | multiply all sizes, for high-density screens |
+| `-png frames` | write each frame as a PNG image in `frames` instead of the GIF |
+
+The default font is [Go Mono](https://go.dev/blog/go-fonts), built in. It has no CJK characters or emoji: those show as empty boxes unless `-font` names a font that has them. A recording that was resized is drawn at its largest size throughout.
+
 ## Build from source
 
 Requires Go (see `go.mod` for the version).
@@ -56,3 +69,5 @@ go build ./cmd/dvr
 ## License
 
 [MIT](LICENSE)
+
+The built-in Go Mono font is by Bigelow & Holmes for the Go project, under [Go's BSD-style license](https://go.googlesource.com/image/+/refs/heads/master/LICENSE).
