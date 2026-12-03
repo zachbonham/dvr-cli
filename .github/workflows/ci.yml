@@ -44,3 +44,10 @@ jobs:
           go run ./cmd/dvr rec -title CI -command "echo recorded-in-ci" ci.cast < /dev/null
           cat ci.cast
           grep -q recorded-in-ci ci.cast
+
+      - name: Render the session
+        shell: bash
+        run: |
+          go run ./cmd/dvr render -png frames ci.cast ci.gif
+          ls frames
+          test -n "$(ls frames/*.png)"

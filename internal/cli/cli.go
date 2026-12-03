@@ -15,9 +15,6 @@ const (
 	ExitUsage = 2
 )
 
-// ErrNotImplemented is returned by subcommands that are not built yet.
-var ErrNotImplemented = errors.New("not implemented yet")
-
 // Streams are the standard streams a command runs with. When Stdin and
 // Stdout are *os.File connected to a terminal, rec uses that terminal.
 type Streams struct {
@@ -106,8 +103,4 @@ func runCommand(c command, args []string, s Streams) int {
 		return ExitError
 	}
 	return ExitOK
-}
-
-func setupRender(fs *flag.FlagSet) runFunc {
-	return func(Streams, []string) error { return ErrNotImplemented }
 }
