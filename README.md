@@ -2,14 +2,26 @@
 
 Record a terminal session and turn it into a GIF. Works on Windows, macOS and Linux.
 
-> **Status:** early development. Recording and rendering to GIF work on Linux, macOS, WSL and Windows. No releases yet: build from source.
+> **Status:** early development. Recording and rendering to GIF work on Linux, macOS, WSL and Windows.
 
 ## Quick start
+
+On Windows, with [Scoop](https://scoop.sh):
+
+```
+scoop bucket add dvr https://github.com/zachbonham/dvr-cli
+scoop install dvr
+dvr demo
+```
+
+Elsewhere, download `dvr` for your system from the [latest release](https://github.com/zachbonham/dvr-cli/releases/latest), or with Go installed:
 
 ```
 go install github.com/zachbonham/dvr-cli/cmd/dvr@latest
 dvr demo
 ```
+
+`scoop update dvr` gets new versions.
 
 That's it. `dvr demo` clears the screen and starts your shell. Run whatever you want to show, then type `exit`. `dvr` writes `demo.gif`:
 
@@ -96,15 +108,15 @@ Requires Go (see `go.mod` for the version).
 go build ./cmd/dvr
 ```
 
+## Releasing
+
+Pushing a tag like `v0.1.0` runs the release workflow: GoReleaser builds `dvr` for Windows, Linux and macOS (amd64 and arm64), publishes a GitHub release, and commits the new version to the Scoop manifest in `bucket/dvr.json`.
+
 ## Roadmap
 
-1. Scaffold: CLI skeleton and CI
-2. Recorder for Linux and macOS (PTY → asciicast v2)
-3. Recorder for Windows (ConPTY)
-4. Theme capture from the host terminal
-5. Renderer: terminal emulator → frames
-6. GIF encoder and editing (`--max-idle`, trimming, fps cap)
-7. Releases via GoReleaser and a Scoop bucket
+Done: recording on Linux, macOS and Windows, theme and font capture, rendering to GIF, `dvr demo`, releases with a Scoop bucket.
+
+Later: Homebrew tap, winget, WebP output, a window frame around the GIF.
 
 ## License
 

@@ -1,0 +1,52 @@
+# GoReleaser builds dvr for each system, publishes a GitHub release when a
+# v* tag is pushed, and updates the Scoop manifest in bucket/.
+version: 2
+
+project_name: dvr
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - main: ./cmd/dvr
+    binary: dvr
+    env:
+      - CGO_ENABLED=0
+    goos: [windows, linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge pull request"
+      - "^Merge branch"
+
+scoops:
+  - name: dvr
+    repository:
+      owner: zachbonham
+      name: dvr-cli
+      branch: main
+      token: "{{ .Env.GITHUB_TOKEN }}"
+    directory: bucket
+    homepage: https://github.com/zachbonham/dvr-cli
+    description: Record a terminal session and turn it into a GIF.
+    license: MIT
+    commit_msg_template: "Scoop: dvr {{ .Tag }}"
