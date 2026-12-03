@@ -6,6 +6,11 @@ import (
 	"golang.org/x/term"
 )
 
+// IsTerminal reports whether f is connected to a terminal.
+func IsTerminal(f *os.File) bool {
+	return f != nil && term.IsTerminal(int(f.Fd()))
+}
+
 // TerminalSize returns the size of the terminal f is connected to.
 func TerminalSize(f *os.File) (Size, bool) {
 	if f == nil || !term.IsTerminal(int(f.Fd())) {

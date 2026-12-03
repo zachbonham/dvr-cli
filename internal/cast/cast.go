@@ -38,6 +38,15 @@ type Header struct {
 	Timestamp int64             `json:"timestamp,omitempty"`
 	Title     string            `json:"title,omitempty"`
 	Env       map[string]string `json:"env,omitempty"`
+	Theme     *Theme            `json:"theme,omitempty"`
+}
+
+// Theme is the terminal's colors, as asciicast v2 stores them: "#rrggbb"
+// strings, with the palette's 8 or 16 colors joined by colons.
+type Theme struct {
+	FG      string `json:"fg"`
+	BG      string `json:"bg"`
+	Palette string `json:"palette"`
 }
 
 // Event is one line after the header.
