@@ -13,7 +13,7 @@ builds:
     binary: dvr
     env:
       - CGO_ENABLED=0
-    goos: [windows, linux, darwin]
+    goos: [windows, linux] # macOS is not supported yet
     goarch: [amd64, arm64]
     flags: [-trimpath]
     ldflags:

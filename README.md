@@ -1,8 +1,8 @@
 # dvr
 
-Record a terminal session and turn it into a GIF. Works on Windows, macOS and Linux.
+Record a terminal session and turn it into a GIF. Works on Windows and Linux, including WSL. macOS is not supported yet: it is on the [roadmap](#roadmap).
 
-> **Status:** early development. Recording and rendering to GIF work on Linux, macOS, WSL and Windows.
+> **Status:** early development. Recording and rendering to GIF work on Windows, Linux and WSL.
 
 ## Install
 
@@ -15,7 +15,7 @@ scoop install dvr
 
 `scoop update dvr` gets new versions.
 
-On Linux and macOS, download the archive for your system from the [latest release](https://github.com/zachbonham/dvr-cli/releases/latest) and put `dvr` on your `PATH`. The macOS build isn't signed, so macOS blocks it at first; `xattr -d com.apple.quarantine dvr` lets it run.
+On Linux, download the archive for your system from the [latest release](https://github.com/zachbonham/dvr-cli/releases/latest) and put `dvr` on your `PATH`.
 
 Or, with Go installed, on any system:
 
@@ -54,9 +54,9 @@ dvr render demo.cast demo.gif  # render the recording to a GIF
 
 ## Recording
 
-`dvr rec demo.cast` starts your shell in a new terminal and records everything it prints. Exit the shell (`exit`, or Ctrl-D on Linux and macOS) to stop.
+`dvr rec demo.cast` starts your shell in a new terminal and records everything it prints. Exit the shell (`exit`, or Ctrl-D on Linux) to stop.
 
-The shell is `$SHELL` on Linux and macOS. On Windows it is the first one found of PowerShell 7 (`pwsh`), Windows PowerShell and `cmd.exe`, running in a ConPTY. The result is an [asciicast v2](https://docs.asciinema.org/manual/asciicast/v2/) file, so asciinema's player can replay it too.
+The shell is `$SHELL` on Linux. On Windows it is the first one found of PowerShell 7 (`pwsh`), Windows PowerShell and `cmd.exe`, running in a ConPTY. The result is an [asciicast v2](https://docs.asciinema.org/manual/asciicast/v2/) file, so asciinema's player can replay it too.
 
 | Flag | Meaning |
 |---|---|
@@ -116,11 +116,13 @@ go build ./cmd/dvr
 
 ## Releasing
 
-Pushing a tag like `v0.1.0` runs the release workflow: GoReleaser builds `dvr` for Windows, Linux and macOS (amd64 and arm64), publishes a GitHub release, and commits the new version to the Scoop manifest in `bucket/dvr.json`.
+Pushing a tag like `v0.1.0` runs the release workflow: GoReleaser builds `dvr` for Windows and Linux (amd64 and arm64), publishes a GitHub release, and commits the new version to the Scoop manifest in `bucket/dvr.json`.
 
 ## Roadmap
 
-Done: recording on Linux, macOS and Windows, theme and font capture, rendering to GIF, `dvr demo`, releases with a Scoop bucket.
+Done: recording on Windows and Linux, theme and font capture, rendering to GIF, `dvr demo`, releases with a Scoop bucket.
+
+Next: macOS support. The recorder and font lookup have macOS code, but it is untested and macOS is left out of CI and releases until it is a target.
 
 Later: Homebrew tap, winget, WebP output, a window frame around the GIF.
 
