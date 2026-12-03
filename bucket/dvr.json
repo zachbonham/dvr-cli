@@ -1,0 +1,22 @@
+{
+    "version": "0.1.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/zachbonham/dvr-cli/releases/download/v0.1.0/dvr_0.1.0_windows_amd64.zip",
+            "bin": [
+                "dvr.exe"
+            ],
+            "hash": "da9e3644869a044f68334954fbbcf947513a74434c782b6045f713844a3c8f63"
+        },
+        "arm64": {
+            "url": "https://github.com/zachbonham/dvr-cli/releases/download/v0.1.0/dvr_0.1.0_windows_arm64.zip",
+            "bin": [
+                "dvr.exe"
+            ],
+            "hash": "9110d77b3c3d8418cd6da988e176791952a89b2c7b16c5b5d8d26f02b674baaa"
+        }
+    },
+    "homepage": "https://github.com/zachbonham/dvr-cli",
+    "license": "MIT",
+    "description": "Record a terminal session and turn it into a GIF."
+}
