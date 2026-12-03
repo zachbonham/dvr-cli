@@ -3,5 +3,9 @@
 *.exe
 /dist/
 
+# Recordings made while trying dvr out. Only docs/demo.gif is kept.
+/*.gif
+/*.cast
+
 # Claude Code worktrees
 /.claude/worktrees/
