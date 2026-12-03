@@ -2,6 +2,7 @@ package cli
 
 import (
 	"image"
+	"image/gif"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -40,21 +41,39 @@ func writeCast(t *testing.T) string {
 
 func TestRenderPNG(t *testing.T) {
 	in := writeCast(t)
-	dir := filepath.Join(t.TempDir(), "frames")
-	code, _, stderr := run([]string{"render", "-png", dir, "-scale", "2", in, "out.gif"}, "")
+	tmp := t.TempDir()
+	dir := filepath.Join(tmp, "frames")
+	out := filepath.Join(tmp, "out.gif")
+	code, _, stderr := run([]string{"render", "-png", dir, "-scale", "2", "-fps", "50", in, out}, "")
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
-	if !strings.Contains(stderr, "Wrote 5 frames to "+dir) {
+	// The resize at 400ms shows nothing new, so its frame is merged.
+	if !strings.Contains(stderr, "Wrote "+out+": 4 frames, 3.5s, ") {
 		t.Errorf("stderr = %q", stderr)
 	}
+	f, err := os.Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := gif.DecodeAll(f)
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Image) != 4 {
+		t.Errorf("GIF has %d frames, want 4", len(g.Image))
+	}
+	if leftovers, _ := filepath.Glob(filepath.Join(tmp, ".dvr-*")); len(leftovers) > 0 {
+		t.Errorf("temporary files left: %v", leftovers)
+	}
+
 	files, err := filepath.Glob(filepath.Join(dir, "*.png"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
-		"frame-00001-0ms.png", "frame-00002-100ms.png", "frame-00003-300ms.png",
-		"frame-00004-400ms.png", "frame-00005-500ms.png",
+		"frame-00001-0ms.png", "frame-00002-100ms.png", "frame-00003-300ms.png", "frame-00004-500ms.png",
 	}
 	if len(files) != len(want) {
 		t.Fatalf("files = %v, want %v", files, want)
@@ -103,6 +122,8 @@ func TestRenderErrors(t *testing.T) {
 		{"missing font", []string{"-png", dir, "-font", filepath.Join(dir, "nope.ttf"), in, "x.gif"}, "nope.ttf"},
 		{"zero font size", []string{"-png", dir, "-font-size", "0", in, "x.gif"}, "-font-size must be positive"},
 		{"zero scale", []string{"-png", dir, "-scale", "0", in, "x.gif"}, "-scale must be at least 1"},
+		{"fps too high", []string{"-fps", "60", in, "x.gif"}, "-fps must be between 1 and 50"},
+		{"output folder missing", []string{in, filepath.Join(dir, "no", "x.gif")}, "no"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -111,5 +132,33 @@ func TestRenderErrors(t *testing.T) {
 				t.Errorf("exit %d, stderr %q; want exit %d mentioning %q", code, stderr, ExitError, tt.want)
 			}
 		})
+	}
+}
+
+func TestSecondsFlag(t *testing.T) {
+	tests := []struct {
+		in   string
+		want time.Duration
+		ok   bool
+	}{
+		{"2", 2 * time.Second, true},
+		{"0.5", 500 * time.Millisecond, true},
+		{"1.5s", 1500 * time.Millisecond, true},
+		{"250ms", 250 * time.Millisecond, true},
+		{"0", 0, true},
+		{"-1", 0, false},
+		{"-1s", 0, false},
+		{"soon", 0, false},
+	}
+	for _, tt := range tests {
+		var s seconds
+		err := s.Set(tt.in)
+		if (err == nil) != tt.ok || (tt.ok && time.Duration(s) != tt.want) {
+			t.Errorf("Set(%q) = %v, %v; want %v, ok %v", tt.in, time.Duration(s), err, tt.want, tt.ok)
+		}
+	}
+	s := seconds(1500 * time.Millisecond)
+	if got := s.String(); got != "1.5" {
+		t.Errorf("String = %q, want 1.5", got)
 	}
 }

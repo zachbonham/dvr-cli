@@ -48,6 +48,5 @@ jobs:
       - name: Render the session
         shell: bash
         run: |
-          go run ./cmd/dvr render -png frames ci.cast ci.gif
-          ls frames
-          test -n "$(ls frames/*.png)"
+          go run ./cmd/dvr render ci.cast ci.gif
+          head -c 6 ci.gif | grep -q GIF89a

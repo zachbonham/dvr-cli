@@ -2,7 +2,7 @@
 
 Record a terminal session and turn it into a GIF. Works on Windows, macOS and Linux.
 
-> **Status:** early development. `dvr rec` works on Linux, macOS, WSL and Windows. `dvr render` draws the frames as PNG images (`-png DIR`); writing the GIF comes next.
+> **Status:** early development. Recording and rendering to GIF work on Linux, macOS, WSL and Windows. No releases yet: build from source.
 
 ```
 dvr rec demo.cast              # record a shell session (asciicast v2)
@@ -44,9 +44,17 @@ Window resizes are recorded. Inside the recording, `DVR_RECORDING=1` is set, so 
 | `-font file.ttf` | draw text with this TrueType or OpenType font. Bold and italic are synthesized from it. Characters it lacks come from Go Mono |
 | `-font-size 14` | font size in pixels |
 | `-scale 2` | multiply all sizes, for high-density screens |
-| `-png frames` | write each frame as a PNG image in `frames` instead of the GIF |
+| `-max-idle 2` | shorten pauses longer than this many seconds (default 2; 0 keeps them) |
+| `-trim-start 1.5` | cut this many seconds from the start |
+| `-trim-end 1.5` | cut this many seconds from the end |
+| `-fps 30` | at most this many frames a second (default 30, up to 50) |
+| `-png frames` | also write each frame as a PNG image in `frames` |
+
+Times can also be written like `500ms` or `1m30s`. The last frame stays for 3 seconds before the GIF loops.
 
 The default font is [Go Mono](https://go.dev/blog/go-fonts), built in. It has no CJK characters or emoji: those show as empty boxes unless `-font` names a font that has them. A recording that was resized is drawn at its largest size throughout.
+
+GIFs stay small when only part of the screen changes at a time, as when typing: each frame stores just the part that changed, and frames that change nothing are dropped. Output that scrolls the whole screen is the costly case; a lower `-fps` helps.
 
 ## Build from source
 
