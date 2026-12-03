@@ -21,9 +21,29 @@ func (r *Renderer) glyph(k glyphKey) *image.Alpha {
 	if m, ok := r.glyphs[k]; ok {
 		return m
 	}
-	m := r.drawGlyph(k)
+	m := inked(r.drawGlyph(k))
 	r.glyphs[k] = m
 	return m
+}
+
+// inked trims a mask to the pixels that are not transparent, so drawing
+// it skips the empty margin.
+func inked(m *image.Alpha) *image.Alpha {
+	b := m.Bounds()
+	in := image.Rectangle{Min: b.Max, Max: b.Min}
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		row := m.Pix[m.PixOffset(b.Min.X, y):m.PixOffset(b.Max.X, y)]
+		for x, a := range row {
+			if a != 0 {
+				in.Min.X, in.Max.X = min(in.Min.X, b.Min.X+x), max(in.Max.X, b.Min.X+x+1)
+				in.Min.Y, in.Max.Y = min(in.Min.Y, y), max(in.Max.Y, y+1)
+			}
+		}
+	}
+	if in.Empty() {
+		return image.NewAlpha(image.Rectangle{})
+	}
+	return m.SubImage(in).(*image.Alpha)
 }
 
 func (r *Renderer) drawGlyph(k glyphKey) *image.Alpha {

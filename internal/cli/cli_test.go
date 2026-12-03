@@ -30,7 +30,7 @@ func TestRun(t *testing.T) {
 		{name: "rec missing file", args: []string{"rec"}, wantCode: ExitUsage, wantStderr: "expected 1 argument(s), got 0"},
 		{name: "rec unknown flag", args: []string{"rec", "-nope", "x.cast"}, wantCode: ExitUsage, wantStderr: "flag provided but not defined"},
 		{name: "render missing out", args: []string{"render", "x.cast"}, wantCode: ExitUsage, wantStderr: "expected 2 argument(s), got 1"},
-		{name: "render gif not built", args: []string{"render", "x.cast", "x.gif"}, wantCode: ExitError, wantStderr: "writing GIFs is not built yet"},
+		{name: "render bad seconds", args: []string{"render", "-max-idle", "soon", "x.cast", "x.gif"}, wantCode: ExitUsage, wantStderr: "must be seconds"},
 	}
 
 	for _, tt := range tests {
