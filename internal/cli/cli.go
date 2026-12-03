@@ -26,6 +26,7 @@ type Streams struct {
 const usage = `dvr records terminal sessions and renders them to GIF.
 
 Usage:
+  dvr demo [flags] [name]                  record your shell, then make name.gif (default demo.gif)
   dvr rec [flags] <file.cast>              record a shell session
   dvr render [flags] <in.cast> <out.gif>   render a recording to GIF
   dvr version                              print the version
@@ -39,13 +40,15 @@ type runFunc func(s Streams, args []string) error
 type command struct {
 	name  string
 	args  string // positional arguments, for usage text
-	nargs int
+	nargs int    // required positional arguments
+	extra int    // optional positional arguments after those
 	// setup defines the command's flags and returns the function that runs
 	// it once they are parsed.
 	setup func(fs *flag.FlagSet) runFunc
 }
 
 var commands = []command{
+	{name: "demo", args: "[name]", extra: 1, setup: setupDemo},
 	{name: "rec", args: "<file.cast>", nargs: 1, setup: setupRec},
 	{name: "render", args: "<in.cast> <out.gif>", nargs: 2, setup: setupRender},
 }
@@ -86,19 +89,34 @@ func runCommand(c command, args []string, s Streams) int {
 	}
 	run := c.setup(fs)
 
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return ExitOK
+	// Flags may come before or after the positional arguments: flag stops
+	// at the first non-flag, so parse again after each one.
+	var positional []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return ExitOK
+			}
+			return ExitUsage
 		}
-		return ExitUsage
+		rest := fs.Args()
+		if len(rest) == 0 {
+			break
+		}
+		positional = append(positional, rest[0])
+		args = rest[1:]
 	}
-	if fs.NArg() != c.nargs {
-		fmt.Fprintf(s.Stderr, "dvr %s: expected %d argument(s), got %d\n", c.name, c.nargs, fs.NArg())
+	if n := len(positional); n < c.nargs || n > c.nargs+c.extra {
+		want := fmt.Sprint(c.nargs)
+		if c.extra > 0 {
+			want = fmt.Sprintf("%d to %d", c.nargs, c.nargs+c.extra)
+		}
+		fmt.Fprintf(s.Stderr, "dvr %s: expected %s argument(s), got %d\n", c.name, want, n)
 		fs.Usage()
 		return ExitUsage
 	}
 
-	if err := run(s, fs.Args()); err != nil {
+	if err := run(s, positional); err != nil {
 		fmt.Fprintf(s.Stderr, "dvr %s: %v\n", c.name, err)
 		return ExitError
 	}

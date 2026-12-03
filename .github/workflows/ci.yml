@@ -50,3 +50,10 @@ jobs:
         run: |
           go run ./cmd/dvr render ci.cast ci.gif
           head -c 6 ci.gif | grep -q GIF89a
+
+      - name: Make a demo in one step
+        shell: bash
+        run: |
+          go run ./cmd/dvr demo -command "echo demo-in-ci" ci-demo < /dev/null
+          head -c 6 ci-demo.gif | grep -q GIF89a
+          grep -q demo-in-ci ci-demo.cast

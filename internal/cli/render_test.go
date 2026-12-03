@@ -44,12 +44,15 @@ func TestRenderPNG(t *testing.T) {
 	tmp := t.TempDir()
 	dir := filepath.Join(tmp, "frames")
 	out := filepath.Join(tmp, "out.gif")
-	code, _, stderr := run([]string{"render", "-png", dir, "-scale", "2", "-fps", "50", in, out}, "")
+	// Flags after the arguments work too.
+	code, _, stderr := run([]string{"render", "-png", dir, "-scale", "2", in, out, "-fps", "50", "-crop=false"}, "")
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
-	// The resize at 400ms shows nothing new, so its frame is merged.
-	if !strings.Contains(stderr, "Wrote "+out+": 4 frames, 3.5s, ") {
+	// The empty screen before the first output is left out, so the
+	// animation starts at 100ms. The resize at 400ms shows nothing new, so
+	// its frame is merged.
+	if !strings.Contains(stderr, "Wrote "+out+": 3 frames, 3.4s, ") {
 		t.Errorf("stderr = %q", stderr)
 	}
 	f, err := os.Open(out)
@@ -61,8 +64,8 @@ func TestRenderPNG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(g.Image) != 4 {
-		t.Errorf("GIF has %d frames, want 4", len(g.Image))
+	if len(g.Image) != 3 {
+		t.Errorf("GIF has %d frames, want 3", len(g.Image))
 	}
 	if leftovers, _ := filepath.Glob(filepath.Join(tmp, ".dvr-*")); len(leftovers) > 0 {
 		t.Errorf("temporary files left: %v", leftovers)
@@ -73,7 +76,7 @@ func TestRenderPNG(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"frame-00001-0ms.png", "frame-00002-100ms.png", "frame-00003-300ms.png", "frame-00004-500ms.png",
+		"frame-00001-0ms.png", "frame-00002-200ms.png", "frame-00003-400ms.png",
 	}
 	if len(files) != len(want) {
 		t.Fatalf("files = %v, want %v", files, want)
@@ -84,11 +87,28 @@ func TestRenderPNG(t *testing.T) {
 		}
 	}
 
-	// Every frame is the size of the largest screen, 30x4.
+	// Without cropping, every frame is the size of the largest screen,
+	// 30x4; with it, the GIF is only as wide as "echo hi".
 	first := decodePNG(t, files[0]).Bounds()
 	last := decodePNG(t, files[len(files)-1]).Bounds()
 	if first != last || first.Dx() <= first.Dy() {
 		t.Errorf("frame sizes %v and %v", first, last)
+	}
+	cropped := filepath.Join(tmp, "cropped.gif")
+	if code, _, stderr := run([]string{"render", "-scale", "2", in, cropped}, ""); code != ExitOK {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	f, err = os.Open(cropped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := gif.DecodeConfig(f)
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Width >= first.Dx() || c.Height >= first.Dy() {
+		t.Errorf("cropped GIF is %dx%d, full size %v", c.Width, c.Height, first.Size())
 	}
 }
 
