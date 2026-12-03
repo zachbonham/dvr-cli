@@ -7,6 +7,7 @@ Record a terminal session and turn it into a GIF. Works on Windows, macOS and Li
 ## Quick start
 
 ```
+go install github.com/zachbonham/dvr-cli/cmd/dvr@latest
 dvr demo
 ```
 
@@ -16,7 +17,11 @@ That's it. `dvr demo` clears the screen and starts your shell. Run whatever you 
 - it leaves out the `exit` line (or Ctrl-D) you ended with
 - pauses longer than 2 seconds are cut to 2 seconds
 - it is cropped to the part of the screen you used, so a big window doesn't make a big, empty GIF
-- it uses your terminal's colors
+- it uses your terminal's colors and font
+
+Here is what `dvr demo` made of a session in Windows Terminal with an oh-my-posh prompt:
+
+![A dvr demo recording of a PowerShell prompt](docs/demo.gif)
 
 Give a name to use another file: `dvr demo install` writes `install.gif`. An existing GIF is never overwritten: a second `dvr demo` writes `demo-2.gif`. To record one command instead of a shell, use `dvr demo -command "make test"`.
 
@@ -61,7 +66,7 @@ Window resizes are recorded. Inside the recording, `DVR_RECORDING=1` is set, so 
 
 | Flag | Meaning |
 |---|---|
-| `-font file.ttf` | draw text with this TrueType or OpenType font. Bold and italic are synthesized from it. Characters it lacks come from Go Mono |
+| `-font "Fira Code"` | draw text in this installed font, or the font file at this path (`-font "Go Mono"` for the built-in font) |
 | `-font-size 14` | font size in pixels |
 | `-scale 2` | multiply all sizes, for high-density screens |
 | `-max-idle 2` | shorten pauses longer than this many seconds (default 2; 0 keeps them) |
@@ -73,7 +78,13 @@ Window resizes are recorded. Inside the recording, `DVR_RECORDING=1` is set, so 
 
 Times can also be written like `500ms` or `1m30s`. The empty screen before anything appears is always left out. The last frame stays for 3 seconds before the GIF loops. Flags may go before or after the file names.
 
-The default font is [Go Mono](https://go.dev/blog/go-fonts), built in. It has no CJK characters or emoji: those show as empty boxes unless `-font` names a font that has them. A recording that was resized is drawn at its largest size throughout.
+### Fonts
+
+The GIF uses your terminal's font. `dvr rec` stores the font's name in the recording, and `dvr render` finds it among your installed fonts, with its real bold and italic styles. It reads the font from the settings of Windows Terminal (the profile you're in), the Windows console, VS Code, Ghostty, iTerm2, kitty and Alacritty; elsewhere on Linux it uses the system's monospace font. Under WSL it reads Windows Terminal's settings and the Windows fonts. The "Wrote" line says which font it used.
+
+Characters the font lacks come from the built-in [Go Mono](https://go.dev/blog/go-fonts), then from an installed [Nerd Font](https://www.nerdfonts.com/) (for prompt icons, as oh-my-posh and Starship use), then from the system's symbol and CJK fonts. If the font isn't installed, or the terminal's settings can't be read, `dvr` uses Go Mono and says so. Ligatures and color emoji are not drawn yet.
+
+A recording that was resized is drawn at its largest size throughout.
 
 GIFs stay small when only part of the screen changes at a time, as when typing: each frame stores just the part that changed, and frames that change nothing are dropped. Output that scrolls the whole screen is the costly case; a lower `-fps` helps.
 
