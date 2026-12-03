@@ -39,6 +39,9 @@ type Header struct {
 	Title     string            `json:"title,omitempty"`
 	Env       map[string]string `json:"env,omitempty"`
 	Theme     *Theme            `json:"theme,omitempty"`
+	// Font is the font of the terminal the recording was made in, as font
+	// families joined by commas. It is dvr's own: asciicast has no font.
+	Font string `json:"dvr_font,omitempty"`
 }
 
 // Theme is the terminal's colors, as asciicast v2 stores them: "#rrggbb"

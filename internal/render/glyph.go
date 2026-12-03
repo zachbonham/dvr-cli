@@ -66,7 +66,7 @@ func (r *Renderer) drawGlyph(k glyphKey) *image.Alpha {
 
 	// Room around the cell for parts of the glyph that stick out.
 	canvas := image.NewAlpha(image.Rect(-r.cellW, -r.cellH/2, w+r.cellW, r.cellH+r.cellH/2))
-	face, synthetic := r.face(base, int(k.style))
+	face, fake := r.face(base, int(k.style))
 	if face == nil {
 		r.drawMissing(canvas, w)
 		return canvas
@@ -87,13 +87,11 @@ func (r *Renderer) drawGlyph(k glyphKey) *image.Alpha {
 		// Combining marks are drawn over the base character.
 		draw.DrawMask(canvas, dr, image.Opaque, image.Point{}, mask, mp, draw.Over)
 	}
-	if synthetic {
-		if k.style&bold != 0 {
-			embolden(canvas, r.line)
-		}
-		if k.style&italic != 0 {
-			canvas = slant(canvas, r.baseline)
-		}
+	if fake&bold != 0 {
+		embolden(canvas, r.line)
+	}
+	if fake&italic != 0 {
+		canvas = slant(canvas, r.baseline)
 	}
 	return canvas
 }

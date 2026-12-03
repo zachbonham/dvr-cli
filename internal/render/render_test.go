@@ -66,7 +66,7 @@ func TestGolden(t *testing.T) {
 		{"default-theme", 40, 6, styles, Options{Theme: theme.Default}},
 		{"shapes", 32, 7, shapes, Options{Theme: testTheme}},
 		{"scale2", 16, 2, "\x1b[1mdvr\x1b[m \x1b[3mrec\x1b[m ┼█\r\n$ \x1b[3 q", Options{Theme: testTheme, Scale: 2}},
-		{"synthetic", 24, 2, "regular \x1b[1mbold\x1b[m \x1b[3mitalic\x1b[m\r\n\x1b[?25l", Options{Theme: testTheme, Font: gomono.TTF}},
+		{"synthetic", 24, 2, "regular \x1b[1mbold\x1b[m \x1b[3mitalic\x1b[m\r\n\x1b[?25l", Options{Theme: testTheme, Font: Family{{Data: gomono.TTF}}}},
 		{"big-font", 12, 2, "Big 14→20\r\n\x1b[?25l", Options{Theme: testTheme, FontSize: 20, LineHeight: 1.5, Padding: 4}},
 	}
 	for _, tt := range tests {
@@ -169,7 +169,7 @@ func TestSize(t *testing.T) {
 }
 
 func TestNewErrors(t *testing.T) {
-	if _, err := New(Options{Font: []byte("not a font")}); err == nil {
+	if _, err := New(Options{Font: Family{{Data: []byte("not a font")}}}); err == nil {
 		t.Error("New accepted a bad font")
 	}
 	if _, err := New(Options{Scale: -1}); err == nil {

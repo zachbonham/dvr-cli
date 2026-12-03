@@ -136,6 +136,7 @@ func record(s Streams, f io.Writer, flags recordFlags, keys func(time.Duration, 
 			Timestamp: time.Now().Unix(),
 			Title:     *flags.title,
 			Env:       recordedEnv(argv[0]),
+			Font:      recordedFont(),
 		},
 	}
 	if isTerm {
