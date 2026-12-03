@@ -22,7 +22,7 @@ import (
 // renderFlags are the flags render and demo share: how the GIF looks and
 // its timing.
 type renderFlags struct {
-	fontFile *string
+	font     *string
 	fontSize *float64
 	scale    *int
 	maxIdle  *seconds
@@ -32,7 +32,7 @@ type renderFlags struct {
 
 func addRenderFlags(set *flag.FlagSet) renderFlags {
 	f := renderFlags{
-		fontFile: set.String("font", "", "draw text with the TrueType or OpenType font in `file` (default: the built-in Go Mono)"),
+		font:     set.String("font", "", "draw text in the installed font `name`, or the font file at that path (default: the terminal's font)"),
 		fontSize: set.Float64("font-size", render.DefaultFontSize, "font size in `pixels`"),
 		scale:    set.Int("scale", 1, "multiply all sizes by `n`, for high-density screens"),
 		maxIdle:  new(seconds(anim.DefaultMaxIdle)),
@@ -62,15 +62,21 @@ func (f renderFlags) edit() anim.Edit {
 	return anim.Edit{MaxIdle: time.Duration(*f.maxIdle), FPS: *f.fps, Crop: *f.crop, SkipBlankStart: true}
 }
 
-func (f renderFlags) renderer(h cast.Header) (*render.Renderer, error) {
-	opts := render.Options{Theme: theme.FromCast(h.Theme), FontSize: *f.fontSize, Scale: *f.scale}
-	if *f.fontFile != "" {
-		var err error
-		if opts.Font, err = os.ReadFile(*f.fontFile); err != nil {
-			return nil, err
-		}
+// renderer makes the renderer the flags and the recording ask for. It
+// also says which font it draws with.
+func (f renderFlags) renderer(h cast.Header) (*render.Renderer, string, error) {
+	font, note, err := chooseFont(*f.font, h)
+	if err != nil {
+		return nil, "", err
 	}
-	return render.New(opts)
+	r, err := render.New(render.Options{
+		Theme:     theme.FromCast(h.Theme),
+		Font:      font,
+		Fallbacks: fallbacks(),
+		FontSize:  *f.fontSize,
+		Scale:     *f.scale,
+	})
+	return r, note, err
 }
 
 func setupRender(set *flag.FlagSet) runFunc {
@@ -91,7 +97,7 @@ func setupRender(set *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
-		r, err := flags.renderer(h)
+		r, font, err := flags.renderer(h)
 		if err != nil {
 			return err
 		}
@@ -104,7 +110,7 @@ func setupRender(set *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(s.Stderr, "Wrote %s: %s\n", args[1], describe(stats, size))
+		fmt.Fprintf(s.Stderr, "Wrote %s: %s, in %s\n", args[1], describe(stats, size), font)
 		return nil
 	}
 }

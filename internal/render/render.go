@@ -25,9 +25,14 @@ const (
 // Options configure a Renderer.
 type Options struct {
 	Theme theme.Theme
-	// Font is a TrueType or OpenType font (or collection). If nil, the
-	// embedded Go Mono is used. Characters it lacks come from Go Mono.
-	Font []byte
+	// Font is the font to draw with. If its regular style is nil, the
+	// embedded Go Mono is used. Characters it lacks come from Go Mono,
+	// then from Fallbacks.
+	Font Family
+	// Fallbacks are families to take characters from that Font and Go
+	// Mono lack, tried in order. Each is called only when first needed,
+	// and is skipped if it reports false.
+	Fallbacks []func() (Family, bool)
 	// FontSize is the font size in pixels, before scaling.
 	FontSize float64
 	// LineHeight is the cell height as a multiple of FontSize.
@@ -41,9 +46,11 @@ type Options struct {
 
 // Renderer draws terminal screens. It is not safe for concurrent use.
 type Renderer struct {
-	theme    theme.Theme
-	fonts    faceSet
-	fallback faceSet // Go Mono, for characters fonts lacks
+	theme     theme.Theme
+	fonts     faceSet
+	goMono    faceSet // for characters fonts lacks
+	fallbacks []fallback
+	size      float64
 
 	cellW, cellH int
 	baseline     int // from the cell's top
@@ -81,22 +88,26 @@ func New(opts Options) (*Renderer, error) {
 		theme:  opts.Theme,
 		pad:    opts.Padding * opts.Scale,
 		glyphs: make(map[glyphKey]*image.Alpha),
+		size:   size,
 	}
 	var err error
-	if r.fallback, err = newGoMono(size); err != nil {
+	if r.goMono, err = newFaceSet(goMono, size); err != nil {
 		return nil, err
 	}
-	r.fonts = r.fallback
-	if opts.Font != nil {
-		if r.fonts, err = newCustom(opts.Font, size); err != nil {
+	r.fonts = r.goMono
+	if opts.Font[regular] != nil {
+		if r.fonts, err = newFaceSet(opts.Font, size); err != nil {
 			return nil, err
 		}
+	}
+	for _, load := range opts.Fallbacks {
+		r.fallbacks = append(r.fallbacks, fallback{load: load})
 	}
 
 	face := r.fonts.faces[regular]
 	adv, ok := face.GlyphAdvance('M')
 	if !ok {
-		adv, _ = r.fallback.faces[regular].GlyphAdvance('M')
+		adv, _ = r.goMono.faces[regular].GlyphAdvance('M')
 	}
 	m := face.Metrics()
 	r.cellW = max(adv.Round(), 1)
@@ -270,14 +281,36 @@ func (r *Renderer) dot(x int) fixed.Point26_6 {
 	return fixed.P(x, r.baseline)
 }
 
-// face picks the face to draw rune c in: the font's, or Go Mono's when the
-// font lacks it. It returns nil when neither has it.
-func (r *Renderer) face(c rune, style int) (font.Face, bool) {
+// fallback is a family to take characters from, loaded when first needed.
+type fallback struct {
+	load  func() (Family, bool)
+	faces *faceSet // nil until loaded, or if it failed to load
+	tried bool
+}
+
+// face picks the face to draw rune c in: the font's, else Go Mono's, else
+// the first fallback's that has it. It also says which of bold and italic
+// must be made by hand. It returns nil when no font has c.
+func (r *Renderer) face(c rune, style int) (font.Face, uint8) {
 	if f := r.fonts.faces[style]; has(f, c) {
-		return f, r.fonts.synthetic[style]
+		return f, r.fonts.fake[style]
 	}
-	if f := r.fallback.faces[style]; has(f, c) {
-		return f, false
+	if f := r.goMono.faces[style]; has(f, c) {
+		return f, 0
 	}
-	return nil, false
+	for i := range r.fallbacks {
+		fb := &r.fallbacks[i]
+		if !fb.tried {
+			fb.tried = true
+			if fam, ok := fb.load(); ok {
+				if fs, err := newFaceSet(fam, r.size); err == nil {
+					fb.faces = &fs
+				}
+			}
+		}
+		if fb.faces != nil && has(fb.faces.faces[style], c) {
+			return fb.faces.faces[style], fb.faces.fake[style]
+		}
+	}
+	return nil, 0
 }

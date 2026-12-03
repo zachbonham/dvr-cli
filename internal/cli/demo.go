@@ -66,11 +66,11 @@ func setupDemo(set *flag.FlagSet) runFunc {
 				edit.TrimEnd = max(events[len(events)-1].Time-cut, 0)
 			}
 		}
-		r, err := renderFlags.renderer(h)
+		r, font, err := renderFlags.renderer(h)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(s.Stderr, "Making %s...\n", gifPath)
+		fmt.Fprintf(s.Stderr, "Making %s in %s...\n", gifPath, font)
 		stats, size, err := writeGIF(gifPath, h, events, r, edit)
 		if err != nil {
 			return fmt.Errorf("%w (the recording is in %s)", err, castPath)
