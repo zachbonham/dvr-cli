@@ -19,56 +19,82 @@ import (
 	"github.com/zachbonham/dvr-cli/internal/theme"
 )
 
+// renderFlags are the flags render and demo share: how the GIF looks and
+// its timing.
+type renderFlags struct {
+	fontFile *string
+	fontSize *float64
+	scale    *int
+	maxIdle  *seconds
+	fps      *int
+	crop     *bool
+}
+
+func addRenderFlags(set *flag.FlagSet) renderFlags {
+	f := renderFlags{
+		fontFile: set.String("font", "", "draw text with the TrueType or OpenType font in `file` (default: the built-in Go Mono)"),
+		fontSize: set.Float64("font-size", render.DefaultFontSize, "font size in `pixels`"),
+		scale:    set.Int("scale", 1, "multiply all sizes by `n`, for high-density screens"),
+		maxIdle:  new(seconds(anim.DefaultMaxIdle)),
+		fps:      set.Int("fps", anim.DefaultFPS, "at most `n` frames a second (1 to 50)"),
+		crop:     set.Bool("crop", true, "make the GIF only as big as the part of the screen used (-crop=false keeps the whole terminal)"),
+	}
+	set.Var(f.maxIdle, "max-idle", "shorten pauses longer than `seconds` to that (0 keeps them)")
+	return f
+}
+
+func (f renderFlags) check() error {
+	if *f.fontSize <= 0 {
+		return errors.New("-font-size must be positive")
+	}
+	if *f.scale < 1 {
+		return errors.New("-scale must be at least 1")
+	}
+	if *f.fps < 1 || *f.fps > anim.MaxFPS {
+		return fmt.Errorf("-fps must be between 1 and %d", anim.MaxFPS)
+	}
+	return nil
+}
+
+// edit is the timing the flags give. The empty screen before a recording
+// shows anything is always left out.
+func (f renderFlags) edit() anim.Edit {
+	return anim.Edit{MaxIdle: time.Duration(*f.maxIdle), FPS: *f.fps, Crop: *f.crop, SkipBlankStart: true}
+}
+
+func (f renderFlags) renderer(h cast.Header) (*render.Renderer, error) {
+	opts := render.Options{Theme: theme.FromCast(h.Theme), FontSize: *f.fontSize, Scale: *f.scale}
+	if *f.fontFile != "" {
+		var err error
+		if opts.Font, err = os.ReadFile(*f.fontFile); err != nil {
+			return nil, err
+		}
+	}
+	return render.New(opts)
+}
+
 func setupRender(set *flag.FlagSet) runFunc {
-	fontFile := set.String("font", "", "draw text with the TrueType or OpenType font in `file` (default: the built-in Go Mono)")
-	fontSize := set.Float64("font-size", render.DefaultFontSize, "font size in `pixels`")
-	scale := set.Int("scale", 1, "multiply all sizes by `n`, for high-density screens")
-	maxIdle := seconds(anim.DefaultMaxIdle)
-	set.Var(&maxIdle, "max-idle", "shorten pauses longer than `seconds` to that (0 keeps them)")
+	flags := addRenderFlags(set)
 	var trimStart, trimEnd seconds
 	set.Var(&trimStart, "trim-start", "cut `seconds` from the start")
 	set.Var(&trimEnd, "trim-end", "cut `seconds` from the end")
-	fps := set.Int("fps", anim.DefaultFPS, "at most `n` frames a second (1 to 50)")
 	pngDir := set.String("png", "", "also write each frame as a PNG image in `dir`")
 
 	return func(s Streams, args []string) error {
-		if *fontSize <= 0 {
-			return errors.New("-font-size must be positive")
+		if err := flags.check(); err != nil {
+			return err
 		}
-		if *scale < 1 {
-			return errors.New("-scale must be at least 1")
-		}
-		if *fps < 1 || *fps > anim.MaxFPS {
-			return fmt.Errorf("-fps must be between 1 and %d", anim.MaxFPS)
-		}
-		edit := anim.Edit{
-			TrimStart: time.Duration(trimStart),
-			TrimEnd:   time.Duration(trimEnd),
-			MaxIdle:   time.Duration(maxIdle),
-			FPS:       *fps,
-		}
+		edit := flags.edit()
+		edit.TrimStart, edit.TrimEnd = time.Duration(trimStart), time.Duration(trimEnd)
 
-		in, err := os.Open(args[0])
+		h, events, err := readCast(args[0])
 		if err != nil {
 			return err
 		}
-		h, events, err := cast.Decode(in)
-		in.Close()
-		if err != nil {
-			return fmt.Errorf("%s: %w", args[0], err)
-		}
-
-		opts := render.Options{Theme: theme.FromCast(h.Theme), FontSize: *fontSize, Scale: *scale}
-		if *fontFile != "" {
-			if opts.Font, err = os.ReadFile(*fontFile); err != nil {
-				return err
-			}
-		}
-		r, err := render.New(opts)
+		r, err := flags.renderer(h)
 		if err != nil {
 			return err
 		}
-
 		if *pngDir != "" {
 			if err := writeFrames(*pngDir, h, events, r, edit); err != nil {
 				return err
@@ -78,9 +104,27 @@ func setupRender(set *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(s.Stderr, "Wrote %s: %d frames, %.1fs, %s\n", args[1], stats.Frames, stats.Duration.Seconds(), kilobytes(size))
+		fmt.Fprintf(s.Stderr, "Wrote %s: %s\n", args[1], describe(stats, size))
 		return nil
 	}
+}
+
+func readCast(path string) (cast.Header, []cast.Event, error) {
+	in, err := os.Open(path)
+	if err != nil {
+		return cast.Header{}, nil, err
+	}
+	defer in.Close()
+	h, events, err := cast.Decode(in)
+	if err != nil {
+		return cast.Header{}, nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return h, events, nil
+}
+
+// describe says how long and how big a GIF is.
+func describe(stats anim.Stats, size int64) string {
+	return fmt.Sprintf("%d frames, %.1fs, %s", stats.Frames, stats.Duration.Seconds(), kilobytes(size))
 }
 
 // writeGIF writes the GIF to a temporary file beside path and renames it

@@ -129,6 +129,61 @@ func TestFramesMergesIdentical(t *testing.T) {
 	}
 }
 
+func TestSkipBlankStart(t *testing.T) {
+	// A shell that sets modes and clears the screen before its prompt.
+	h := cast.Header{Width: 10, Height: 2}
+	events := []cast.Event{
+		{Time: 100 * ms, Code: cast.Output, Data: "\x1b[?1004h\x1b[2J\x1b[H"},
+		{Time: 900 * ms, Code: cast.Output, Data: "$ "},
+		{Time: 1500 * ms, Code: cast.Output, Data: "ls"},
+	}
+	got, end := starts(t, h, events, Edit{FPS: 50, SkipBlankStart: true})
+	if want := `0s "$", 600ms "$ ls"`; got != want {
+		t.Errorf("frames: %s, want %s", got, want)
+	}
+	if end != 600*ms+EndHold {
+		t.Errorf("end = %v", end)
+	}
+}
+
+func TestCrop(t *testing.T) {
+	h := cast.Header{Width: 80, Height: 24}
+	tests := []struct {
+		name       string
+		data       string
+		cols, rows int
+	}{
+		{"text and cursor", "hello\r\nworld!", 7, 2},        // the cursor is after "world!"
+		{"hidden cursor", "hello\r\nworld!\x1b[?25l", 6, 2}, // only the text
+		{"wide character", "ab世\x1b[?25l", 4, 1},
+		{"background", "\x1b[3;10H\x1b[44m \x1b[m\x1b[?25l", 10, 3},
+		{"trailing spaces", "hi    \x1b[?25l", 2, 1},
+		{"cleared", "a lot of text|\x1b[2J\x1b[H\x1b[?25l", 14, 1}, // text and cursor were shown before the clear
+	}
+	r := newRenderer(t)
+	cw, ch := r.CellSize()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// "|" splits the data into events a second apart.
+			var events []cast.Event
+			for i, d := range strings.Split(tt.data, "|") {
+				events = append(events, cast.Event{Time: time.Duration(i+1) * time.Second, Code: cast.Output, Data: d})
+			}
+			var size image.Point
+			_, err := Frames(h, events, r, Edit{Crop: true}, func(img *image.RGBA, _ time.Duration) error {
+				size = img.Bounds().Size()
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := r.Size(tt.cols, tt.rows); size != want {
+				t.Errorf("size = %v, want %v (%dx%d cells of %dx%d)", size, want, tt.cols, tt.rows, cw, ch)
+			}
+		})
+	}
+}
+
 func TestEditErrors(t *testing.T) {
 	h, events := typing()
 	r := newRenderer(t)

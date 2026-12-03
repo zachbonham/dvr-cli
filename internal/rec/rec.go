@@ -50,6 +50,10 @@ type Options struct {
 	Resize <-chan Size
 	// Header is written to the recording. Width and Height are set from Size.
 	Header cast.Header
+	// Keys, if set, is called with each piece of input forwarded from
+	// Stdin and when it arrived. Input is never written to the recording:
+	// it may hold passwords.
+	Keys func(at time.Duration, data []byte)
 }
 
 // Record runs opts.Command in a new pseudo-terminal and writes an asciicast
@@ -96,7 +100,7 @@ func Record(ctx context.Context, out io.Writer, opts Options) error {
 	if opts.Stdin != nil {
 		// This goroutine can stay blocked reading stdin after the program
 		// exits; it ends with the process.
-		go io.Copy(p, opts.Stdin)
+		go copyInput(p, opts.Stdin, since, opts.Keys)
 	}
 
 	resizeCtx, stopResize := context.WithCancel(ctx)
@@ -159,6 +163,27 @@ func drain(readDone <-chan error, since func() time.Duration, lastOutput *atomic
 				closePty()
 				return <-readDone
 			}
+		}
+	}
+}
+
+// copyInput forwards typed input to the program, telling keys about it.
+func copyInput(p io.Writer, in io.Reader, since func() time.Duration, keys func(time.Duration, []byte)) {
+	if keys == nil {
+		io.Copy(p, in)
+		return
+	}
+	buf := make([]byte, 4096)
+	for {
+		n, err := in.Read(buf)
+		if n > 0 {
+			keys(since(), buf[:n])
+			if _, werr := p.Write(buf[:n]); werr != nil {
+				return
+			}
+		}
+		if err != nil {
+			return
 		}
 	}
 }

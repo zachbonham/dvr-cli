@@ -4,6 +4,26 @@ Record a terminal session and turn it into a GIF. Works on Windows, macOS and Li
 
 > **Status:** early development. Recording and rendering to GIF work on Linux, macOS, WSL and Windows. No releases yet: build from source.
 
+## Quick start
+
+```
+dvr demo
+```
+
+That's it. `dvr demo` clears the screen and starts your shell. Run whatever you want to show, then type `exit`. `dvr` writes `demo.gif`:
+
+- it starts when your prompt first appears, not while the shell is loading
+- it leaves out the `exit` line (or Ctrl-D) you ended with
+- pauses longer than 2 seconds are cut to 2 seconds
+- it is cropped to the part of the screen you used, so a big window doesn't make a big, empty GIF
+- it uses your terminal's colors
+
+Give a name to use another file: `dvr demo install` writes `install.gif`. An existing GIF is never overwritten: a second `dvr demo` writes `demo-2.gif`. To record one command instead of a shell, use `dvr demo -command "make test"`.
+
+`dvr demo` also keeps the recording (`demo.cast`), so you can make the GIF again with other settings using `dvr render`. It takes the [`rec`](#recording) and [`render`](#rendering) flags below, except `-force`, `-trim-start`, `-trim-end` and `-png`; it clears the screen unless given `-clear=false`.
+
+The steps `dvr demo` takes are also separate commands:
+
 ```
 dvr rec demo.cast              # record a shell session (asciicast v2)
 dvr render demo.cast demo.gif  # render the recording to a GIF
@@ -48,9 +68,10 @@ Window resizes are recorded. Inside the recording, `DVR_RECORDING=1` is set, so 
 | `-trim-start 1.5` | cut this many seconds from the start |
 | `-trim-end 1.5` | cut this many seconds from the end |
 | `-fps 30` | at most this many frames a second (default 30, up to 50) |
+| `-crop=false` | keep the terminal's full size instead of cropping to the part used |
 | `-png frames` | also write each frame as a PNG image in `frames` |
 
-Times can also be written like `500ms` or `1m30s`. The last frame stays for 3 seconds before the GIF loops.
+Times can also be written like `500ms` or `1m30s`. The empty screen before anything appears is always left out. The last frame stays for 3 seconds before the GIF loops. Flags may go before or after the file names.
 
 The default font is [Go Mono](https://go.dev/blog/go-fonts), built in. It has no CJK characters or emoji: those show as empty boxes unless `-font` names a font that has them. A recording that was resized is drawn at its largest size throughout.
 
