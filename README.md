@@ -4,24 +4,30 @@ Record a terminal session and turn it into a GIF. Works on Windows, macOS and Li
 
 > **Status:** early development. Recording and rendering to GIF work on Linux, macOS, WSL and Windows.
 
-## Quick start
+## Install
 
 On Windows, with [Scoop](https://scoop.sh):
 
 ```
 scoop bucket add dvr https://github.com/zachbonham/dvr-cli
 scoop install dvr
-dvr demo
-```
-
-Elsewhere, download `dvr` for your system from the [latest release](https://github.com/zachbonham/dvr-cli/releases/latest), or with Go installed:
-
-```
-go install github.com/zachbonham/dvr-cli/cmd/dvr@latest
-dvr demo
 ```
 
 `scoop update dvr` gets new versions.
+
+On Linux and macOS, download the archive for your system from the [latest release](https://github.com/zachbonham/dvr-cli/releases/latest) and put `dvr` on your `PATH`. The macOS build isn't signed, so macOS blocks it at first; `xattr -d com.apple.quarantine dvr` lets it run.
+
+Or, with Go installed, on any system:
+
+```
+go install github.com/zachbonham/dvr-cli/cmd/dvr@latest
+```
+
+## Quick start
+
+```
+dvr demo
+```
 
 That's it. `dvr demo` clears the screen and starts your shell. Run whatever you want to show, then type `exit`. `dvr` writes `demo.gif`:
 
@@ -92,7 +98,7 @@ Times can also be written like `500ms` or `1m30s`. The empty screen before anyth
 
 ### Fonts
 
-The GIF uses your terminal's font. `dvr rec` stores the font's name in the recording, and `dvr render` finds it among your installed fonts, with its real bold and italic styles. It reads the font from the settings of Windows Terminal (the profile you're in), the Windows console, VS Code, Ghostty, iTerm2, kitty and Alacritty; elsewhere on Linux it uses the system's monospace font. Under WSL it reads Windows Terminal's settings and the Windows fonts. The "Wrote" line says which font it used.
+The GIF uses your terminal's font. `dvr rec` stores the font's name in the recording, and `dvr render` finds it among your installed fonts, with its real bold and italic styles. It reads the font from the settings of Windows Terminal (the profile you're in), the Windows console, VS Code, Ghostty, iTerm2, kitty and Alacritty; elsewhere on Linux it uses the system's monospace font. Under WSL it reads Windows Terminal's settings and the Windows fonts. The "Making" line of `dvr demo`, and the "Wrote" line of `dvr render`, say which font it used.
 
 Characters the font lacks come from the built-in [Go Mono](https://go.dev/blog/go-fonts), then from an installed [Nerd Font](https://www.nerdfonts.com/) (for prompt icons, as oh-my-posh and Starship use), then from the system's symbol and CJK fonts. If the font isn't installed, or the terminal's settings can't be read, `dvr` uses Go Mono and says so. Ligatures and color emoji are not drawn yet.
 
